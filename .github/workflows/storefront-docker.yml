@@ -26,7 +26,19 @@ jobs:
             --security-opt no-new-privileges --memory 512m --cpus 0.25 \
             -p 127.0.0.1:18080:8080 games-storefront:test
           url=http://127.0.0.1:18080
-          curl --retry 16 --retry-connrefused --retry-delay 2 --max-time 10 -fsS "$url/health" | grep -x ok
+          # The port proxy can accept and reset before Node finishes loading.
+          for attempt in {1..30}; do
+            if [ "$(docker inspect -f '{{.State.Running}}' storefront)" != true ]; then
+              echo "::error::The container exited before readiness"
+              exit 1
+            fi
+            if curl --max-time 3 -fsS "$url/health" -o /tmp/health && grep -qx ok /tmp/health; then
+              echo "Storefront ready on probe $attempt"
+              break
+            fi
+            if [ "$attempt" = 30 ]; then echo "::error::Readiness timed out"; exit 1; fi
+            sleep 2
+          done
           test "$(docker exec storefront id -u)" != 0
           curl -fsS "$url/" -o /tmp/storefront.html
           grep -Fq 'Catalogue preview' /tmp/storefront.html
