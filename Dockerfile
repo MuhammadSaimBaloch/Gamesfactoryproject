@@ -32,4 +32,5 @@ COPY --from=check /app/build-aws ./build-aws
 COPY --from=check /app/aws/server.mjs /app/aws/catalogue.mjs ./aws/
 USER node
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=4s --start-period=10s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:8080/health',{signal:AbortSignal.timeout(2500),redirect:'error'}).then(async r=>process.exit(r.status===200 && (await r.text()).trim()==='ok'?0:1)).catch(()=>process.exit(1))"]
 CMD ["node","aws/server.mjs"]

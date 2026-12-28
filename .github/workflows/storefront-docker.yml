@@ -40,6 +40,14 @@ jobs:
             sleep 2
           done
           test "$(docker exec storefront id -u)" != 0
+          for attempt in {1..20}; do
+            status=$(docker inspect --format '{{.State.Health.Status}}' storefront)
+            if [ "$status" = healthy ]; then break; fi
+            if [ "$status" != starting ]; then break; fi
+            sleep 2
+          done
+          test "$status" = healthy
+          echo "Docker health probe passed"
           curl -fsS "$url/" -o /tmp/storefront.html
           grep -Fq 'Catalogue preview' /tmp/storefront.html
           curl -fsS "$url/api/search?q=xbox" -o /tmp/results.json
