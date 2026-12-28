@@ -1,0 +1,41 @@
+name: Storefront Docker
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: storefront-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build and test standalone storefront
+        run: docker build --pull --tag games-storefront:test .
+      - name: Run the storefront and verify public pages and read-only boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'docker logs --tail 40 storefront || true; docker rm -f storefront || true' EXIT
+          docker run -d --name storefront --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --memory 512m --cpus 0.25 \
+            -p 127.0.0.1:18080:8080 games-storefront:test
+          url=http://127.0.0.1:18080
+          curl --retry 16 --retry-connrefused --retry-delay 2 --max-time 10 -fsS "$url/health" | grep -x ok
+          test "$(docker exec storefront id -u)" != 0
+          curl -fsS "$url/" -o /tmp/storefront.html
+          grep -Fq 'Catalogue preview' /tmp/storefront.html
+          curl -fsS "$url/api/search?q=xbox" -o /tmp/results.json
+          slug=$(jq -er '.items[0].slug | select(test("^[a-z0-9-]+$"))' /tmp/results.json)
+          curl -fsS "$url/product/$slug" -o /tmp/product.html
+          grep -Fq '<h1' /tmp/product.html
+          for route in /checkout /admin /api/admin/backup /account /catalogue.sqlite; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$url$route")" = 404
+          done
+          test "$(curl -sS -X POST -o /dev/null -w '%{http_code}' "$url/api/orders")" = 405
+          echo "Verified storefront, product search, product detail, blocked routes and writes"
