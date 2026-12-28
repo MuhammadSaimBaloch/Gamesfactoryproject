@@ -28,3 +28,7 @@ export default async function handleRequest(
   headers.set("Content-Type", "text/html");
   return new Response(body, { status, headers });
 }
+
+// The Node adapter must use the same context instances as the route loaders.
+export { serveApplication } from "./lib/server/request";
+export { createRequestHandler as createStorefrontHandler } from "react-router";

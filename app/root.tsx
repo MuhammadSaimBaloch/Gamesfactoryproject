@@ -25,6 +25,7 @@ export async function loader({ context }: LoaderFunctionArgs) {
   const data = await siteData(context.get(environmentContext));
   return {
     ...data,
+    preview: context.get(environmentContext).ENVIRONMENT === "aws-preview",
     siteUrl: context.get(environmentContext).SITE_URL,
     nonce: context.get(nonceContext),
   };
@@ -62,6 +63,12 @@ export default function App() {
   }, []);
   return (
     <MotionConfig reducedMotion="user">
+      {data.preview && (
+        <p className="preview-notice" role="status">
+          Catalogue preview &middot; Orders, messages and account access are
+          disabled.
+        </p>
+      )}
       <a href="#main" className="skip-link">
         Skip to content
       </a>

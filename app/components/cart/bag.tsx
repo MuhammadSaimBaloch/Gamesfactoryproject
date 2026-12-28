@@ -55,17 +55,21 @@ export function BagContents() {
             {money(items.reduce((sum, i) => sum + i.price * i.quantity, 0))}
           </strong>
         </div>
-        <p className="muted">
-          Prices and availability are checked again at checkout. Stock is
-          allocated only after staff confirmation.
-        </p>
-        <Link
-          className="button full"
-          to="/checkout"
-          onClick={() => setOpen(false)}
-        >
-          Continue to checkout <ArrowRight size={18} />
-        </Link>
+        {!import.meta.env.GFP_STOREFRONT && (
+          <>
+            <p className="muted">
+              Prices and availability are checked again at checkout. Stock is
+              allocated only after staff confirmation.
+            </p>
+            <Link
+              className="button full"
+              to="/checkout"
+              onClick={() => setOpen(false)}
+            >
+              Continue to checkout <ArrowRight size={18} />
+            </Link>
+          </>
+        )}
         <Link className="text-link" to="/shop" onClick={() => setOpen(false)}>
           Continue exploring
         </Link>

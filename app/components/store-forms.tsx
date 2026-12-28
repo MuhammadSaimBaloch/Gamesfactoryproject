@@ -9,6 +9,7 @@ export function InquiryForm({
   product?: { id: string; variantId: string; quantity: number; terms: string };
 }) {
   const f = useFetcher<{ message: string }>();
+  if (import.meta.env.GFP_STOREFRONT) return null;
   return (
     <f.Form
       method="post"

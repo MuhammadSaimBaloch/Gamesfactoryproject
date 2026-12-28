@@ -74,8 +74,15 @@ test("centered controller and physical-game showcases browse by arrows, keyboard
       )
       .toBeLessThan(3);
     await section.locator("img").evaluateAll(async (images) => {
+      // Offscreen slides stay lazy until scrolled into view. Request them all
+      // explicitly for this image integrity check, including the last slide.
       await Promise.all(
-        images.map((img) => (img as HTMLImageElement).decode()),
+        images.map(async (element) => {
+          const image = element as HTMLImageElement;
+          image.loading = "eager";
+          await image.decode();
+          if (!image.naturalWidth) throw Error("Broken catalogue image");
+        }),
       );
     });
     await section.evaluate((el) =>

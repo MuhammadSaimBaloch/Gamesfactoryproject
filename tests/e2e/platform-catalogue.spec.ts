@@ -14,10 +14,12 @@ test("new platform collections have working cutouts, carousel browsing and match
   for (const [kind, tab, name] of groups) {
     const section = page.locator(`.collection-showcase--${kind}`);
     await section.getByRole("tab", { name: tab, exact: true }).click();
-    await expect(section.locator(".collection-slide")).toHaveCount(3);
+    // The complete inventory added Xbox controllers beyond the starter three.
+    const count = tab === "Xbox controllers" ? 43 : 3;
+    await expect(section.locator(".collection-slide")).toHaveCount(count);
     await expect(section.locator(".collection-progress")).toHaveAttribute(
       "aria-label",
-      "2 of 3",
+      `2 of ${count}`,
     );
     const details = section.locator(".collection-details");
     await expect(details.locator("h3")).toContainText(name);
@@ -25,11 +27,16 @@ test("new platform collections have working cutouts, carousel browsing and match
       kind === "controllers" ? "21,999" : "9,999",
     );
     await section.locator("img").evaluateAll(async (images) => {
+      // Offscreen slides stay lazy until scrolled into view. Request them all
+      // explicitly for this image integrity check, including the last slide.
       await Promise.all(
-        images.map((image) => (image as HTMLImageElement).decode()),
+        images.map(async (element) => {
+          const image = element as HTMLImageElement;
+          image.loading = "eager";
+          await image.decode();
+          if (!image.naturalWidth) throw Error("Broken catalogue image");
+        }),
       );
-      if (images.some((image) => !(image as HTMLImageElement).naturalWidth))
-        throw Error("Broken catalogue image");
     });
     await section.locator("svg image").evaluateAll(async (images) => {
       await Promise.all(
@@ -47,7 +54,7 @@ test("new platform collections have working cutouts, carousel browsing and match
     await expect(details.locator("h3")).not.toHaveText(before!);
     await expect(section.locator(".collection-progress")).toHaveAttribute(
       "aria-label",
-      "3 of 3",
+      `3 of ${count}`,
     );
     await expect(details.locator("div").first()).toHaveCSS("opacity", "1");
     const href = await details

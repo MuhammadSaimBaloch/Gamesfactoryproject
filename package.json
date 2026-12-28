@@ -15,7 +15,10 @@
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "db:seed": "wrangler d1 execute DB --local --file=db/seed.sql",
     "deploy:staging": "node scripts/deploy.mjs staging",
-    "deploy:production": "node scripts/deploy.mjs production"
+    "deploy:production": "node scripts/deploy.mjs production",
+    "build:aws": "node scripts/optimize-images.mjs && node scripts/build-aws.mjs",
+    "start:aws": "node aws/server.mjs",
+    "test:aws": "node --test aws/preview.test.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "latest",
@@ -51,5 +54,8 @@
     "vite": "latest",
     "vitest": "latest",
     "wrangler": "latest"
+  },
+  "devpilot": {
+    "target": "react-router-storefront-v1"
   }
 }
