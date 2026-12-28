@@ -307,7 +307,8 @@ function ProductDetails() {
               }
             />
           </label>
-          {!v ? (
+          {import.meta.env.GFP_STOREFRONT &&
+          (!v || details?.saleMode === "preorder") ? null : !v ? (
             <Link
               className="button"
               to={`/contact?product=${encodeURIComponent(`${p.name} · ${condition}`)}`}
@@ -335,13 +336,15 @@ function ProductDetails() {
               >
                 Add to bag <Plus size={18} />
               </button>
-              <button
-                className="button secondary"
-                disabled={!v?.available || !v.stock}
-                onClick={() => purchase(true)}
-              >
-                Buy now <ArrowRight size={18} />
-              </button>
+              {!import.meta.env.GFP_STOREFRONT && (
+                <button
+                  className="button secondary"
+                  disabled={!v?.available || !v.stock}
+                  onClick={() => purchase(true)}
+                >
+                  Buy now <ArrowRight size={18} />
+                </button>
+              )}
             </div>
           )}
           {details && (
@@ -393,14 +396,16 @@ function ProductDetails() {
               </div>
             ))}
           </div>
-          <details>
-            <summary>Ordering & availability</summary>
-            <p>
-              Submit your request through checkout, then send the prepared
-              WhatsApp message. Our team confirms stock, payment instructions
-              and fulfillment. An order request does not reserve stock.
-            </p>
-          </details>
+          {!import.meta.env.GFP_STOREFRONT && (
+            <details>
+              <summary>Ordering & availability</summary>
+              <p>
+                Submit your request through checkout, then send the prepared
+                WhatsApp message. Our team confirms stock, payment instructions
+                and fulfillment. An order request does not reserve stock.
+              </p>
+            </details>
+          )}
           {imageCredits.length > 0 && (
             <details>
               <summary>Image credits</summary>

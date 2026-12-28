@@ -1,9 +1,9 @@
 import { environmentContext } from "../lib/context";
 import { type LoaderFunctionArgs, type ActionFunctionArgs } from "react-router";
-import { catalogue, productDetail } from "../lib/server/catalog";
+import { loader as storefrontLoader } from "./storefront-api";
 import { database } from "../lib/server/db";
-import { categories, products, orders } from "../../db/schema";
-import { eq } from "drizzle-orm";
+import { products, orders } from "../../db/schema";
+
 import { createOrder, quote } from "../lib/server/orders";
 import {
   jsonBody,
@@ -14,7 +14,8 @@ import {
 import { exportCsv } from "../lib/csv";
 import { checkoutSchema } from "../lib/validation/commerce";
 import { ownerBackup } from "../lib/server/owner";
-export async function loader({ request, params, context }: LoaderFunctionArgs) {
+export async function loader(args: LoaderFunctionArgs) {
+  const { request, params, context } = args;
   const env = context.get(environmentContext);
   const path = params["*"];
   if (path === "admin/backup") {
@@ -55,20 +56,7 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
       },
     });
   }
-  if (path === "products" || path === "search")
-    return Response.json(
-      await catalogue(env, new URL(request.url).searchParams),
-    );
-  if (path?.startsWith("products/"))
-    return Response.json(await productDetail(env, path.slice(9)));
-  if (path === "categories")
-    return Response.json(
-      await database(env)
-        .select()
-        .from(categories)
-        .where(eq(categories.active, 1)),
-    );
-  throw new Response("Not found", { status: 404 });
+  return storefrontLoader(args);
 }
 export async function action({ request, params, context }: ActionFunctionArgs) {
   if (request.method !== "POST")

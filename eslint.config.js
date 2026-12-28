@@ -3,6 +3,7 @@ export default tseslint.config(
   {
     ignores: [
       "build/**",
+      "build-aws/**",
       ".react-router/**",
       "node_modules/**",
       ".wrangler/**",

@@ -23,3 +23,5 @@ public/catalogue/optimized/
 *.sqlite-shm
 *.sqlite-wal
 db/owner-approved-data.sql
+
+build-aws/

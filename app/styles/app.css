@@ -3332,3 +3332,5 @@ td a {
     font-size: 13px;
   }
 }
+
+.preview-notice { margin: 0; padding: .55rem 1rem; background: #ffe5a5; color:#281800; font: 600 .875rem/1.4 system-ui; text-align:center; }
