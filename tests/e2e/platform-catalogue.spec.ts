@@ -27,11 +27,16 @@ test("new platform collections have working cutouts, carousel browsing and match
       kind === "controllers" ? "21,999" : "9,999",
     );
     await section.locator("img").evaluateAll(async (images) => {
+      // Offscreen slides stay lazy until scrolled into view. Request them all
+      // explicitly for this image integrity check, including the last slide.
       await Promise.all(
-        images.map((image) => (image as HTMLImageElement).decode()),
+        images.map(async (element) => {
+          const image = element as HTMLImageElement;
+          image.loading = "eager";
+          await image.decode();
+          if (!image.naturalWidth) throw Error("Broken catalogue image");
+        }),
       );
-      if (images.some((image) => !(image as HTMLImageElement).naturalWidth))
-        throw Error("Broken catalogue image");
     });
     await section.locator("svg image").evaluateAll(async (images) => {
       await Promise.all(

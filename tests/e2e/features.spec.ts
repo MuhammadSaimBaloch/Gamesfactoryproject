@@ -6,7 +6,17 @@ test("initial catalogue has product photography, approved prices and stock check
   await expect
     .poll(() => page.locator(".product-card").count())
     .toBeGreaterThanOrEqual(11);
-  await expect(page.locator(".product-card").first()).toContainText(
+  // The featured preorder has no approved price. Check it separately from stock.
+  const preorderLink = page.locator(
+    'a[href="/product/grand-theft-auto-vi-ps5"]',
+  );
+  const cards = page.locator(".product-card");
+  const preorder = cards.filter({ has: preorderLink });
+  await expect(preorder).toContainText("Not confirmed yet");
+  await expect(
+    preorder.getByRole("button", { name: /Add .* to bag/ }),
+  ).toBeDisabled();
+  await expect(cards.filter({ hasNot: preorderLink }).first()).toContainText(
     /9,999|21,999|249,999/,
   );
   await page.goto("/product/astro-bot");
