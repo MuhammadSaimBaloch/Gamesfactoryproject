@@ -26,3 +26,13 @@ db/owner-approved-data.sql
 
 build-aws/
 wrangler.ci.json
+
+# DevPilot local artifacts and sensitive Terraform state
+.devpilot-ci/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.env
+.env.*

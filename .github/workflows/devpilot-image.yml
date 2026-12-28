@@ -1,0 +1,91 @@
+name: DevPilot publish reviewed image
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full reviewed commit SHA on the protected default branch
+        required: true
+        type: string
+      approve_storage:
+        description: I approve ECR storage, scanning and transfer costs for this image
+        required: true
+        default: false
+        type: boolean
+permissions: {}
+concurrency:
+  group: devpilot-image-dp-982da5d2f699901939bc-dev
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      EXPECTED_ID: '1424647000'
+      EXPECTED_OWNER: '183275320'
+      EXPECTED_REF: "refs/heads/main"
+      APPROVED: ${{ inputs.commit }}
+    steps:
+      - name: Check the protected ref and reviewed commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REPOSITORY_ID" = "$EXPECTED_ID"
+          test "$GITHUB_REPOSITORY_OWNER_ID" = "$EXPECTED_OWNER"
+          test "$GITHUB_REF" = "$EXPECTED_REF"
+          test "$GITHUB_REF_PROTECTED" = true
+          test "$GITHUB_SHA" = "$APPROVED"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "${{ inputs.approve_storage }}" = true
+  validate:
+    needs: guard
+    permissions:
+      contents: read
+    uses: ./.github/workflows/devpilot-validate.yml
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dp-982da5d2f699901939bc-dev-image
+    permissions:
+      id-token: write
+    env:
+      REGISTRY: 391891726769.dkr.ecr.ap-southeast-2.amazonaws.com
+      REPOSITORY: dp-982da5d2f699901939bc-dev
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: devpilot-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: incoming
+      - name: Import the tested image without running it
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test -f incoming/image.tar.gz && test ! -L incoming/image.tar.gz
+          docker load --input incoming/image.tar.gz > /dev/null
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "devpilot-ci:$GITHUB_SHA")" = linux/amd64
+          docker tag "devpilot-ci:$GITHUB_SHA" "$REGISTRY/$REPOSITORY:$GITHUB_SHA-$GITHUB_RUN_ID"
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::391891726769:role/dp-982da5d2f699901939bc-dev-image
+          aws-region: ap-southeast-2
+          allowed-account-ids: '391891726769'
+          audience: sts.amazonaws.com
+          role-duration-seconds: 900
+          role-session-name: devpilot-image-${{ github.run_id }}
+          unset-current-credentials: true
+          retry-max-attempts: 2
+      - name: Push once and check the registry digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout "$REGISTRY" >/dev/null 2>&1 || true' EXIT
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID"
+          docker push "$REGISTRY/$REPOSITORY:$tag"
+          digest=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '### Image published to ECR\n\nCommit: `%s`\n\nImage: `%s/%s@%s`\n\nA separate Terraform plan and cost approval are required before deployment.\n' "$GITHUB_SHA" "$REGISTRY" "$REPOSITORY" "$digest" >> "$GITHUB_STEP_SUMMARY"

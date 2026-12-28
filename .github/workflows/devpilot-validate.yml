@@ -1,0 +1,84 @@
+name: DevPilot configuration validation
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: devpilot-validate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      IMAGE_TAG: devpilot-ci:${{ github.sha }}
+      HEALTH_PATH: "/health"
+      APP_PORT: '8080'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm install --global --ignore-scripts pnpm@11.25.0
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run application tests (a test script is required)
+        run: pnpm test
+      - name: Build the reviewed Dockerfile
+        run: docker build --pull --tag "$IMAGE_TAG" .
+      - name: Verify container HTTP health
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'docker rm --force devpilot-smoke >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name devpilot-smoke --user 1000 --cap-drop ALL \
+            --security-opt no-new-privileges --memory 512m --cpus 1 \
+            --publish "127.0.0.1:18080:$APP_PORT" --env "PORT=$APP_PORT" "$IMAGE_TAG"
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --output /dev/null --max-time 2 --write-out '%{http_code}' "http://127.0.0.1:18080$HEALTH_PATH" || true)
+            if [[ "$status" =~ ^2[0-9][0-9]$ ]]; then exit 0; fi
+            sleep 2
+          done
+          docker logs --tail 100 devpilot-smoke
+          exit 1
+      - name: Export image for a future separately approved deployment job
+        run: |
+          mkdir -p .devpilot-ci
+          docker save "$IMAGE_TAG" | gzip > .devpilot-ci/image.tar.gz
+          docker image inspect "$IMAGE_TAG" > .devpilot-ci/image-inspect.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: devpilot-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .devpilot-ci/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - run: terraform -chdir=.devpilot/terraform fmt -check
+      - run: terraform -chdir=.devpilot/terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=.devpilot/terraform validate -no-color
+      - run: terraform -chdir=.devpilot/bootstrap fmt -check
+      - run: terraform -chdir=.devpilot/bootstrap init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=.devpilot/bootstrap validate -no-color
