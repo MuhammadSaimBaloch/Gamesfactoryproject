@@ -7,9 +7,15 @@ import {
 } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
+export const publicCatalogue = [
+  "initial-catalogue",
+  "showcase-catalogue",
+  "category-transparent-images",
+  "platform-catalogue",
+];
 const output = new URL("../build-aws/catalogue.sqlite", import.meta.url);
 
-// Only tracked migrations are inputs. No Wrangler state, customer databases,
+// Only tracked migrations and reviewed public catalogue files are inputs. No Wrangler state, customer databases,
 // owner overrides or development seed files are copied into the image.
 export function createCatalogue() {
   const dir = new URL("../db/migrations/", import.meta.url);
@@ -29,7 +35,14 @@ export function createCatalogue() {
   const db = new DatabaseSync(pending);
   try {
     db.exec("BEGIN");
-    for (const file of files) db.exec(readFileSync(new URL(file, dir), "utf8"));
+    for (const file of files) {
+      // Pricing and homepage backfills must see the starter products.
+      if (file === "0011_catalogue_prices.sql") {
+        for (const group of publicCatalogue)
+          db.exec(readFileSync(new URL("../" + group + ".sql", dir), "utf8"));
+      }
+      db.exec(readFileSync(new URL(file, dir), "utf8"));
+    }
     if (db.prepare("PRAGMA foreign_key_check").get())
       throw Error("Invalid catalogue references");
     for (const table of [

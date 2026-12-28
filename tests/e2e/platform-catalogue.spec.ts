@@ -14,10 +14,12 @@ test("new platform collections have working cutouts, carousel browsing and match
   for (const [kind, tab, name] of groups) {
     const section = page.locator(`.collection-showcase--${kind}`);
     await section.getByRole("tab", { name: tab, exact: true }).click();
-    await expect(section.locator(".collection-slide")).toHaveCount(3);
+    // The complete inventory added Xbox controllers beyond the starter three.
+    const count = tab === "Xbox controllers" ? 43 : 3;
+    await expect(section.locator(".collection-slide")).toHaveCount(count);
     await expect(section.locator(".collection-progress")).toHaveAttribute(
       "aria-label",
-      "2 of 3",
+      `2 of ${count}`,
     );
     const details = section.locator(".collection-details");
     await expect(details.locator("h3")).toContainText(name);
@@ -47,7 +49,7 @@ test("new platform collections have working cutouts, carousel browsing and match
     await expect(details.locator("h3")).not.toHaveText(before!);
     await expect(section.locator(".collection-progress")).toHaveAttribute(
       "aria-label",
-      "3 of 3",
+      `3 of ${count}`,
     );
     await expect(details.locator("div").first()).toHaveCSS("opacity", "1");
     const href = await details

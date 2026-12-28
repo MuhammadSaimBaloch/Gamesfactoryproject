@@ -83,3 +83,39 @@ test("SQL adapter preserves positional joins and enforces read-only storage", as
     close();
   }
 });
+
+test("storefront backfills prices and platform collections before packaging", async () => {
+  const { DB, close } = openCatalogue();
+  try {
+    const rows = await DB.prepare(
+      "SELECT p.platform, p.product_type, d.generation, COUNT(DISTINCT p.id) AS entries, MIN(v.price_pkr) AS price FROM products p JOIN product_details d ON d.product_id=p.id JOIN product_variants v ON v.product_id=p.id WHERE p.active=1 AND p.demo=0 AND v.available=1 AND d.homepage_showcase=1 GROUP BY p.platform,p.product_type,d.generation",
+    ).all();
+    for (const [kind, platform, generation] of [
+      ["controller", "PlayStation", "PS5"],
+      ["controller", "PlayStation", "PS4"],
+      ["controller", "Xbox"],
+      ["physical-game", "PlayStation", "PS4"],
+      ["physical-game", "PlayStation", "PS5"],
+      ["physical-game", "Xbox"],
+      ["physical-game", "Nintendo"],
+    ]) {
+      const matching = rows.results.filter(
+        (r) =>
+          r.product_type === kind &&
+          r.platform === platform &&
+          (!generation || r.generation === generation),
+      );
+      assert.ok(
+        matching.reduce((total, row) => total + row.entries, 0) >= 3,
+        platform + " " + kind,
+      );
+      assert.ok(matching.every((row) => row.price > 0));
+    }
+    assert.equal(
+      await DB.prepare("SELECT id FROM products WHERE id='ci-slide'").first(),
+      null,
+    );
+  } finally {
+    close();
+  }
+});

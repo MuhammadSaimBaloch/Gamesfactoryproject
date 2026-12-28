@@ -15,7 +15,7 @@ Open [the storefront](http://127.0.0.1:8080/) and try a search, a product and th
 
 React Router renders the public catalogue, search results, product pages and informational pages on the server. Bag items stay in the browser. The AWS build omits the checkout, services and admin route modules. Requests can only read public content. Customer accounts, live inventory, order submission, payments, notifications and uploads are out of scope. This preview must never take customer information.
 
-The build uses the 17 tracked migrations and bundled images. Keep the original catalogue imports, development seed, Wrangler data, secrets, database exports and private overrides out of the image. The database opens read-only. Changes to the catalogue require another reviewed build. Review new migrations, prices and image rights before public release.
+The build uses the 17 tracked migrations, four public catalogue files and bundled images. It loads the catalogue before the price and homepage migrations. Keep the development seed, Wrangler data, secrets, database exports and private overrides out of the image. The database opens read-only. Changes to the catalogue require another reviewed build. Review new migrations, prices and image rights before public release.
 
 ## Release
 

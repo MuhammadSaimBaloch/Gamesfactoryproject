@@ -23,6 +23,10 @@ db/**
 !db/migrations/
 db/migrations/**
 !db/migrations/*.sql
+!db/initial-catalogue.sql
+!db/showcase-catalogue.sql
+!db/category-transparent-images.sql
+!db/platform-catalogue.sql
 !db/inventory-image-sources.json
 !public/
 public/**

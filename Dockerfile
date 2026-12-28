@@ -10,6 +10,7 @@ COPY scripts/build-aws.mjs scripts/optimize-images.mjs ./scripts/
 COPY aws/ ./aws/
 COPY db/schema/ ./db/schema/
 COPY db/migrations/*.sql ./db/migrations/
+COPY db/initial-catalogue.sql db/showcase-catalogue.sql db/category-transparent-images.sql db/platform-catalogue.sql ./db/
 COPY db/inventory-image-sources.json ./db/
 COPY public/ ./public/
 RUN pnpm run build:aws
